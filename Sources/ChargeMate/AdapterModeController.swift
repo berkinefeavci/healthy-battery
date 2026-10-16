@@ -73,6 +73,13 @@ final class AdapterModeController: ObservableObject {
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).sink { [weak self] _ in
             DispatchQueue.main.async { self?.syncHeat() }
         }.store(in: &cancellables)
+        // Everything that cuts the adapter is Pro: re-check when a license changes and when a trial may have ended.
+        NotificationCenter.default.publisher(for: ProAccess.didChange).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.proChanged() }
+        }.store(in: &cancellables)
+        Timer.publish(every: 60, on: .main, in: .common).autoconnect().sink { [weak self] _ in
+            self?.proChanged()
+        }.store(in: &cancellables)
         syncHeat()
         reconcile()
         runPendingSelfTest()
@@ -185,6 +192,10 @@ final class AdapterModeController: ObservableObject {
     func setEnabled(_ on: Bool) {
         message = nil
         refreshHelperState()
+        if on, !ProAccess.isPro {
+            message = String(localized: "Adaptör modu Healthy Battery Pro ile açılır.")
+            return
+        }
         if on {
             let rivals = ChargeControllerDetector.current()
             if !rivals.isEmpty {

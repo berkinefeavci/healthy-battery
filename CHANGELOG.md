@@ -30,6 +30,10 @@
 - Menu bar: Calibration, Heat protection and Sailing can be shown and display their live state ("Cal. 3/4", "Sailing 70–80%").
 - Cancelling a calibration also ends the Top Up it started, even after the app was restarted in between.
 - The README describes discharge, calibration, adapter mode, sailing and heat protection as experimental features instead of "coming soon".
+- Healthy Battery Pro. The charge limit, Top Up, battery health and the menu panel stay free. Live power flow, 7- and 30-day history and long-term health, the schedule and "Ready by", Shortcuts, heat protection and adapter mode are Pro.
+- Everyone who used Healthy Battery before this version keeps every Pro feature for free, for good. New installs get a 7-day Pro trial; afterwards the free version carries on and nothing is deleted.
+- Settings → Pro shows your status, takes a license key and opens the purchase page. Pro is a one-time purchase. The key is checked offline; `healthybattery://activate?key=…` links from the purchase page enter it for you.
+- Without Pro, scheduled tasks are recorded as unsupported instead of run, heat protection gives the previous limit back, and adapter mode stays off.
 
 ## 1.4.2
 
