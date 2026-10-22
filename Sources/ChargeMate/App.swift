@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             manualOperationActive: { [weak battery] in battery?.scheduleOperationActive ?? true },
             // The schedule is Pro: without it every task is recorded as unsupported instead of run.
             capabilities: { [weak battery] in ProAccess.isPro ? battery?.scheduleCapabilities ?? .unavailable : .unavailable },
+            blockedReason: { ProAccess.isPro ? nil : String(localized: "Takvim görevleri Healthy Battery Pro ile çalışır.") },
             chargeLimit: { [weak battery] limit in
                 battery?.applyScheduledLimit(limit)
                     ?? .init(operationID: UUID(), status: .rejected, state: nil, message: String(localized: "Healthy Battery kullanılamıyor."))

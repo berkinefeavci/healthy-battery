@@ -351,6 +351,9 @@ final class ScheduleRuntime {
     init(directory: URL,
          manualOperationActive: @escaping () -> Bool = { false },
          capabilities: @escaping () -> ScheduleCapabilities = { .unavailable },
+         /// A reason (shown as the task's failure) while the schedule may not run at all, e.g. without Pro;
+         /// checked before capabilities so the user does not read "this Mac has no support" instead.
+         blockedReason: @escaping () -> String? = { nil },
          chargeLimit: @escaping ChargeLimitDispatcher = { _ in
              .init(operationID: UUID(), status: .rejected, state: nil, message: String(localized: "Şarj limiti kullanılamıyor."))
          },
@@ -364,6 +367,7 @@ final class ScheduleRuntime {
         let executions = ScheduleExecutionStore(url: directory.appendingPathComponent("schedule-executions.json"))
         self.capabilities = capabilities
         engine = ScheduleEngine(executionStore: executions, manualOperationActive: manualOperationActive) { task, _, executionID in
+            if let reason = blockedReason() { return .unsupported(reason) }
             if let reason = task.action.availability(in: capabilities()) { return .unsupported(reason) }
             switch task.action {
             case .setChargeLimit:
