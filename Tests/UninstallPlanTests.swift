@@ -51,6 +51,8 @@ import Foundation
         precondition(command!.contains("launchctl bootout system/local.chargemate.powermode"))
         precondition(command!.contains("rm -f '/Library/PrivilegedHelperTools/com.chargemate.ledctl'"))
         precondition(command!.contains(" && "), "steps are chained, not run independently")
+        precondition(command!.hasPrefix("{ [ ! -e '/Library/Application Support/CellkeepPowerMode/sleep-disabled' ] || /usr/bin/pmset -a disablesleep 0 || true; }"),
+                     "a lid-closed session still held by the helper is released before the helper is removed")
         precondition(UninstallPlan.adminShellCommand(for: [.unregisterLoginItem]) == nil,
                      "no helper steps means no admin command is needed")
 

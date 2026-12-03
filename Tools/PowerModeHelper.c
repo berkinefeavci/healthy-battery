@@ -8,18 +8,30 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/un.h>
+#include <sys/select.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 #include "ClientSignature.h"
 
 // Bumped whenever the installed root helper must be replaced; the app compares `--version`.
 // 3: a Developer ID helper answers only the app signed by its own team (ClientSignature.h).
-#define POWER_MODE_HELPER_VERSION 3
+// 4: "S" requests: keep running with the lid closed (pmset disablesleep) under a renewable lease.
+#define POWER_MODE_HELPER_VERSION 4
 
 #define HELPER_PATH "/Library/PrivilegedHelperTools/io.github.berkinefeavci.cellkeep.powermode"
 #define SOCKET_PATH "/var/run/io.github.berkinefeavci.cellkeep.powermode.sock"
 #define STATE_DIR "/Library/Application Support/CellkeepPowerMode"
 #define CLIENT_FILE STATE_DIR "/client"
+// Present while this helper holds `pmset disablesleep 1`; a restarted daemon (reboot, reinstall,
+// crash) finds it and turns sleep back on, so the setting never outlives the session that asked for it.
+#define SLEEP_MARKER STATE_DIR "/sleep-disabled"
+#define SLEEP_LEASE_MIN 30
+#define SLEEP_LEASE_MAX 3600
+
+// Monotonic deadline (seconds) of the current lid-closed lease; 0 = not held. The app renews the
+// lease while its session runs; if the app quits or crashes, the lease runs out and sleep returns.
+static long sleep_deadline = 0;
 
 static int valid_mode(int mode) { return mode >= 0 && mode <= 2; }
 static int valid_source(char source) { return source == 'A' || source == 'B' || source == 'C'; }
@@ -33,6 +45,20 @@ static char *source_flag(char source) {
 static int valid_request(const char *request, char *source, int *mode) {
     char extra;
     return sscanf(request, "M %c %d %c", source, mode, &extra) == 2 && valid_source(*source) && valid_mode(*mode);
+}
+
+/// "S 1 <lease seconds>" holds disablesleep for the lease; "S 0 0" releases it.
+static int valid_sleep_request(const char *request, int *on, int *lease) {
+    char extra;
+    if (sscanf(request, "S %d %d %c", on, lease, &extra) != 2) return 0;
+    if (*on == 0) return *lease == 0;
+    return *on == 1 && *lease >= SLEEP_LEASE_MIN && *lease <= SLEEP_LEASE_MAX;
+}
+
+static long monotonic_seconds(void) {
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (long)now.tv_sec;
 }
 
 static int authorize_uid(uid_t uid) {
@@ -60,11 +86,9 @@ static int trusted_client(int socket_fd) {
     return trusted && cs_client_ok(socket_fd);
 }
 
-static int apply_mode(char source, int mode) {
-    if (geteuid() != 0 || !valid_source(source) || !valid_mode(mode)) return 4;
-    char *flag = source_flag(source);
-    char mode_text[2] = {(char)('0' + mode), '\0'};
-    char *arguments[] = {"/usr/bin/pmset", flag, "powermode", mode_text, NULL};
+static int run_pmset(char *flag, char *setting, char *value) {
+    if (geteuid() != 0) return 4;
+    char *arguments[] = {"/usr/bin/pmset", flag, setting, value, NULL};
     pid_t child = fork();
     if (child == 0) {
         int sink = open("/dev/null", O_RDWR);
@@ -75,6 +99,34 @@ static int apply_mode(char source, int mode) {
     int status = 4;
     if (child > 0 && waitpid(child, &status, 0) == child && WIFEXITED(status)) return WEXITSTATUS(status);
     return 4;
+}
+
+static int apply_mode(char source, int mode) {
+    if (geteuid() != 0 || !valid_source(source) || !valid_mode(mode)) return 4;
+    char mode_text[2] = {(char)('0' + mode), '\0'};
+    return run_pmset(source_flag(source), "powermode", mode_text);
+}
+
+static int set_sleep_disabled(int on) {
+    int result = run_pmset("-a", "disablesleep", on ? "1" : "0");
+    if (result == 0 && on) {
+        int fd = open(SLEEP_MARKER, O_CREAT | O_WRONLY | O_TRUNC | O_NOFOLLOW, 0600);
+        if (fd >= 0) close(fd);
+    } else if (result == 0) {
+        unlink(SLEEP_MARKER);
+    }
+    return result;
+}
+
+static int apply_sleep(int on, int lease) {
+    if (!on) {
+        sleep_deadline = 0;
+        return set_sleep_disabled(0);
+    }
+    // Renewals only move the deadline; pmset is written once per lease.
+    int result = sleep_deadline ? 0 : set_sleep_disabled(1);
+    if (result == 0) sleep_deadline = monotonic_seconds() + lease;
+    return result;
 }
 
 static int open_server(void) {
@@ -100,11 +152,13 @@ static void serve(int server) {
     struct timeval limit = {2, 0};
     setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &limit, sizeof(limit));
     if (!trusted_client(client)) { dprintf(client, "4\n"); close(client); return; }
-    char request[8] = {0};
+    char request[24] = {0};
     ssize_t count = read(client, request, sizeof(request) - 1);
     char source = '\0';
-    int mode = -1;
-    int result = count > 0 && valid_request(request, &source, &mode) ? apply_mode(source, mode) : 2;
+    int mode = -1, on = -1, lease = -1;
+    int result = 2;
+    if (count > 0 && valid_request(request, &source, &mode)) result = apply_mode(source, mode);
+    else if (count > 0 && valid_sleep_request(request, &on, &lease)) result = apply_sleep(on, lease);
     dprintf(client, "%d\n", result);
     close(client);
 }
@@ -124,6 +178,13 @@ int main(int argc, char **argv) {
             valid_request("M 1\n", &source, &mode) || valid_request("M B 1 extra\n", &source, &mode) ||
             strcmp(source_flag('B'), "-b") || strcmp(source_flag('C'), "-c") ||
             strcmp(source_flag('A'), "-a") || source_flag('X')) return 1;
+        int on = -1, lease = -1;
+        if (!valid_sleep_request("S 1 180\n", &on, &lease) || on != 1 || lease != 180 ||
+            !valid_sleep_request("S 0 0\n", &on, &lease) || on != 0 ||
+            valid_sleep_request("S 1 0\n", &on, &lease) || valid_sleep_request("S 1 29\n", &on, &lease) ||
+            valid_sleep_request("S 1 3601\n", &on, &lease) || valid_sleep_request("S 0 5\n", &on, &lease) ||
+            valid_sleep_request("S 2 60\n", &on, &lease) || valid_sleep_request("S 1 60 x\n", &on, &lease) ||
+            valid_sleep_request("S 1\n", &on, &lease) || valid_request("S 1 60\n", &source, &mode)) return 1;
         if (cs_self_test()) return 1;
         puts("Power mode helper: fixed allowlist and caller-requirement assertions passed; no system write.");
         return 0;
@@ -135,7 +196,25 @@ int main(int argc, char **argv) {
     }
     if (argc != 2 || strcmp(argv[1], "--daemon") || geteuid() != 0) return 2;
     cs_load_requirement("power-mode");
+    // A marker left by a previous run means sleep is still disabled with nobody renewing it.
+    if (!access(SLEEP_MARKER, F_OK)) set_sleep_disabled(0);
     int server = open_server();
     if (server < 0) return 4;
-    for (;;) serve(server);
+    for (;;) {
+        struct timeval wait = {0, 0}, *timeout = NULL;
+        if (sleep_deadline) {
+            long left = sleep_deadline - monotonic_seconds();
+            if (left <= 0) {
+                if (set_sleep_disabled(0) == 0) sleep_deadline = 0;
+                else sleep_deadline = monotonic_seconds() + 5;  // pmset failed; try again shortly
+                continue;
+            }
+            wait.tv_sec = left;
+            timeout = &wait;
+        }
+        fd_set ready;
+        FD_ZERO(&ready);
+        FD_SET(server, &ready);
+        if (select(server + 1, &ready, NULL, NULL, timeout) > 0) serve(server);
+    }
 }

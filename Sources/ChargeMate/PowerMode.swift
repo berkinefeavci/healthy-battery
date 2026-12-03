@@ -235,6 +235,10 @@ enum SystemPowerModeService {
     }
 
     private static func request(_ mode: SystemPowerMode, source: SystemPowerSource) throws {
+        try send("M \(source.requestCode) \(mode.rawValue)\n")
+    }
+
+    private static func send(_ line: String) throws {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw WriteError.helperMissing }
         defer { close(fd) }
@@ -256,7 +260,7 @@ enum SystemPowerModeService {
         guard connected == 0 else { throw WriteError.helperMissing }
         var uid: uid_t = 0, gid: gid_t = 0
         guard getpeereid(fd, &uid, &gid) == 0, uid == 0 else { throw WriteError.helperNotTrusted }
-        let request = Array("M \(source.requestCode) \(mode.rawValue)\n".utf8)
+        let request = Array(line.utf8)
         guard request.withUnsafeBytes({ Darwin.write(fd, $0.baseAddress!, request.count) }) == request.count else {
             throw WriteError.commandFailed
         }
@@ -268,6 +272,49 @@ enum SystemPowerModeService {
             response.append(byte)
         }
         guard String(bytes: response, encoding: .utf8) == "0" else { throw WriteError.commandFailed }
+    }
+
+    // MARK: Lid closed (pmset disablesleep) — helper version 4+
+
+    /// Matches POWER_MODE_HELPER_VERSION 4 in Tools/PowerModeHelper.c: the first helper that knows "S".
+    static let minimumSleepHelperVersion = 4
+    /// How long one renewal keeps sleep disabled. The app renews well before it runs out; if the app
+    /// quits or crashes, the helper turns sleep back on by itself when it does.
+    static let sleepLeaseSeconds = 180
+
+    static func sleepControlInstalled() -> Bool {
+        (helperVersion() ?? 0) >= minimumSleepHelperVersion && trusted(atPath: helperPath, socketPath: socketPath)
+    }
+
+    /// Installs (or upgrades) the helper if needed — the one administrator prompt — then holds or
+    /// releases `disablesleep`. Blocking; never call on the main thread.
+    static func setSleepDisabled(_ disabled: Bool, allowInstall: Bool) throws {
+        if !sleepControlInstalled() {
+            guard allowInstall else { throw WriteError.helperMissing }
+            try install()
+            guard sleepControlInstalled() else { throw WriteError.helperNotTrusted }
+        }
+        try send(disabled ? "S 1 \(sleepLeaseSeconds)\n" : "S 0 0\n")
+    }
+
+    /// `SleepDisabled 1` in `pmset -g`: macOS will not sleep, even with the lid closed.
+    static func readSleepDisabled() -> Bool? {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")
+        process.arguments = ["-g"]
+        process.standardOutput = pipe
+        process.standardError = pipe
+        guard (try? process.run()) != nil else { return nil }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        while process.isRunning { usleep(2_000) }
+        guard process.terminationStatus == 0, let output = String(data: data, encoding: .utf8) else { return nil }
+        return parseSleepDisabled(output)
+    }
+
+    static func parseSleepDisabled(_ output: String) -> Bool? {
+        guard let match = output.range(of: #"(?m)^\s*SleepDisabled\s+(\d)\s*$"#, options: .regularExpression) else { return nil }
+        return output[match].trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("1")
     }
 
     private static func authorized(_ command: String) throws {

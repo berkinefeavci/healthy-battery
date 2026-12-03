@@ -141,7 +141,7 @@ xcrun swiftc Sources/ChargeMate/UninstallPlan.swift Tests/UninstallPlanTests.swi
 .build/checks/uninstall-plan-tests
 xcrun clang -Wall -Wextra -Werror Tools/PowerModeHelper.c -framework CoreFoundation -framework Security -o .build/checks/power-mode-helper-tests
 .build/checks/power-mode-helper-tests --self-test
-test "$(.build/checks/power-mode-helper-tests --version)" = "3"
+test "$(.build/checks/power-mode-helper-tests --version)" = "4"
 # MagSafe LED helper: build + caller-requirement self-test (no SMC access in --self-test).
 xcrun clang -Wall -Wextra -Werror Tools/MagSafeLEDProbe.c -framework IOKit -framework CoreFoundation -framework Security \
   -o .build/checks/led-helper
@@ -184,6 +184,11 @@ grep -Fq 'Button(adapter.installing' Sources/ChargeMate/AdvancedChargeSettingsVi
 
 xcrun swiftc Sources/ChargeMate/SleepBehavior.swift Tests/SleepBehaviorTests.swift \
   -framework IOKit -o .build/checks/sleep-behavior-tests
+
+xcrun swiftc Sources/ChargeMate/KeepAwake.swift Sources/ChargeMate/SleepBehavior.swift Sources/ChargeMate/PowerMode.swift \
+  Sources/ChargeMate/HelperInstallState.swift Sources/ChargeMate/PopoverLayout.swift Tests/KeepAwakeTests.swift \
+  -framework IOKit -o .build/checks/keep-awake-tests
+.build/checks/keep-awake-tests
 .build/checks/sleep-behavior-tests
 
 xcrun swiftc Sources/ChargeMate/NativeChargeBackend.swift Sources/ChargeMate/ChargeControlCoordinator.swift \

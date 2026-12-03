@@ -79,8 +79,12 @@ enum UninstallPlan {
                 "/bin/rm -f \(shellQuote(target.binaryPath)) \(shellQuote(target.launchDaemonPlistPath))"
         }
         guard !helperCommands.isEmpty else { return nil }
-        return helperCommands.joined(separator: " && ")
+        // A lid-closed session the power-mode helper still held (marker present) must not outlive it.
+        let restoreSleep = "{ [ ! -e \(shellQuote(lidClosedMarkerPath)) ] || /usr/bin/pmset -a disablesleep 0 || true; }"
+        return ([restoreSleep] + helperCommands).joined(separator: " && ")
     }
+
+    static let lidClosedMarkerPath = "/Library/Application Support/CellkeepPowerMode/sleep-disabled"
 
     private static func shellQuote(_ value: String) -> String {
         "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'"
