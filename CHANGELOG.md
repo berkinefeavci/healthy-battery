@@ -2,7 +2,7 @@
 
 ## 1.6.0
 
-- Keep Awake: a new panel card (also on Settings → Sleep Behavior) keeps the Mac from idle-sleeping for 15 or 30 minutes, 1, 2, 4 or 8 hours, until you stop it (∞ or the switch), or until a time you pick. Click a duration to start, click it again to stop. Layouts saved before 1.6 get the card once, right under the status card; removing it sticks.
+- Keep Awake: a new panel card (also on Settings → Sleep Behavior) keeps the Mac from idle-sleeping for 15 minutes, 1 or 4 hours, until you stop it (the switch), or until a time you pick. Click a duration to start, click it again to stop. Layouts saved before 1.6 get the card once, right under the status card; removing it sticks.
 - Options: keep the display on too, stop when the battery drops to 10–50% while unplugged (20% by default), stop when the adapter is unplugged.
 - Keep going with the lid closed: the power-mode helper (version 4) holds `pmset disablesleep` only while a Keep Awake session runs, on a 3-minute lease the app renews. If the app quits or crashes, the helper turns sleep back on by itself within 3 minutes; after a restart it does so at boot; uninstalling does so too. It also ends when the battery reaches 45 °C, so a Mac in a bag does not cook. Turning it on asks for the administrator password once.
 
