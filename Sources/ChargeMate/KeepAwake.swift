@@ -27,7 +27,7 @@ enum KeepAwakeChoice: Hashable {
     case indefinite
     case until
 
-    static let presets = [15, 30, 60, 120, 240, 480]
+    static let presets = [15, 60, 240]
 
     var chipTitle: String {
         switch self {

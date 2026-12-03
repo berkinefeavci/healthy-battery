@@ -13,7 +13,7 @@ struct KeepAwakeCard: View {
     }
 
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
-    private let choices: [KeepAwakeChoice] = KeepAwakeChoice.presets.map { .minutes($0) } + [.indefinite]
+    private let choices: [KeepAwakeChoice] = KeepAwakeChoice.presets.map { .minutes($0) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -22,10 +22,12 @@ struct KeepAwakeCard: View {
                 ForEach(choices, id: \.self) { choice in chip(choice) }
                 untilChip
             }
-            Text(controller.lastStop?.message ?? String(localized: "Başlatmak için bir süreye tıklayın; durdurmak için yeniden tıklayın."))
-                .font(.system(size: 10))
-                .foregroundStyle(controller.lastStop?.message == nil ? Color.secondary : Color.orange)
-                .fixedSize(horizontal: false, vertical: true)
+            if let message = controller.lastStop?.message {
+                Text(message)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Color.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             optionsSection
             Divider()
             lidRow
@@ -194,10 +196,12 @@ struct KeepAwakeCard: View {
         HStack(alignment: .top, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Kapak kapalıyken de çalışsın").font(.system(size: 12, weight: .medium))
-                Text(lidText)
-                    .font(.system(size: 10))
-                    .foregroundStyle(lidFailed ? Color.orange : Color.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !lidText.isEmpty {
+                    Text(lidText)
+                        .font(.system(size: 10))
+                        .foregroundStyle(lidFailed ? Color.orange : Color.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             Spacer(minLength: 8)
             if controller.lidState == .working {
@@ -225,8 +229,7 @@ struct KeepAwakeCard: View {
         case .needsInstall:
             return String(localized: "Açmak için bir kez yönetici parolası gerekir.")
         case .ready:
-            return controller.isActive ? String(localized: "Hazır. Parola sormadan açılıp kapanır.")
-                : String(localized: "Hazır. Bir süre başlatınca devreye girer; parola sormaz.")
+            return ""
         case .working:
             return String(localized: "Hazırlanıyor…")
         case .engaged:
