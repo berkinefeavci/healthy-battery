@@ -36,7 +36,7 @@ struct PopoverView: View {
 
     private var layout: (items: [PlacedWidget], notice: String?) {
         let preferences = UserDefaults.standard
-        var legacy: [PanelWidget] = [.statusExplanation]
+        var legacy: [PanelWidget] = [.statusExplanation, .keepAwake]
         if preferences.object(forKey: "showPowerFlow") as? Bool ?? true { legacy.append(.powerFlow) }
         legacy += [.significantEnergy, .powerMode]
         if preferences.object(forKey: "showBatteryChart") as? Bool ?? true { legacy.append(.chartLevel) }
@@ -385,6 +385,8 @@ struct PopoverView: View {
         case .significantEnergy: EnergyUsageView(compact: true, maximumApps: 2, square: square)
         case .powerMode:
             PowerModeQuickControl().chargeCard()
+        case .keepAwake:
+            KeepAwakeCard().chargeCard()
         case .specifications: square ? AnyView(QuickStatsView(square: true)) : AnyView(QuickStatsView().chargeCard())
         case .chartLevel: MetricChartView(metric: .level, square: square)
         case .chartTemperature: MetricChartView(metric: .temperature, square: square)

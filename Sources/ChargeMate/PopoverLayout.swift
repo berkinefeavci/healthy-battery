@@ -1,13 +1,13 @@
 import Foundation
 
 enum PanelWidget: String, CaseIterable, Codable, Identifiable {
-    case statusExplanation, powerFlow, significantEnergy, powerMode, specifications
+    case statusExplanation, powerFlow, significantEnergy, powerMode, specifications, keepAwake
     case chartLevel, chartTemperature, chartPower, chartHealth, chartCycles
     var id: String { rawValue }
     var isChart: Bool {
         switch self {
         case .chartLevel, .chartTemperature, .chartPower, .chartHealth, .chartCycles: return true
-        case .statusExplanation, .powerFlow, .significantEnergy, .powerMode, .specifications: return false
+        case .statusExplanation, .powerFlow, .significantEnergy, .powerMode, .specifications, .keepAwake: return false
         }
     }
     var detail: String {
@@ -17,6 +17,7 @@ enum PanelWidget: String, CaseIterable, Codable, Identifiable {
         case .significantEnergy: return String(localized: "En yüksek etkinliğe sahip uygulamalar")
         case .powerMode: return String(localized: "Düşük Güç Modu açıkken görünen bilgi")
         case .specifications: return String(localized: "Kapasite, döngü, sıcaklık ve güç özeti")
+        case .keepAwake: return String(localized: "Mac'i seçtiğiniz süre boyunca uyanık tutar")
         case .chartLevel: return String(localized: "Doluluk ve gözlenen limit değişimleri")
         case .chartTemperature: return String(localized: "Gerçek sıcaklık ölçümleri, °C")
         case .chartPower: return String(localized: "Ölçülen toplam sistem tüketimi, W")
@@ -31,6 +32,7 @@ enum PanelWidget: String, CaseIterable, Codable, Identifiable {
         case .significantEnergy: return String(localized: "Uygulama etkinliği")
         case .powerMode: return String(localized: "Güç modu")
         case .specifications: return String(localized: "Batarya bilgileri")
+        case .keepAwake: return String(localized: "Uyanık tut")
         case .chartLevel: return String(localized: "Batarya seviyesi grafiği")
         case .chartTemperature: return String(localized: "Sıcaklık grafiği")
         case .chartPower: return String(localized: "Sistem gücü grafiği")
@@ -45,7 +47,7 @@ enum PanelWidget: String, CaseIterable, Codable, Identifiable {
         case .chartLevel, .chartTemperature, .chartPower, .chartHealth, .chartCycles,
              .specifications, .significantEnergy:
             return [.wide, .square]
-        case .statusExplanation, .powerFlow, .powerMode:
+        case .statusExplanation, .powerFlow, .powerMode, .keepAwake:
             return [.wide]
         }
     }
@@ -94,7 +96,7 @@ enum WidgetRow: Equatable {
 struct PopoverLayout: Codable {
     let schemaVersion: Int
     let widgets: [PlacedWidget]
-    static let defaults: [PlacedWidget] = [.statusExplanation, .powerFlow, .significantEnergy, .powerMode, .chartLevel]
+    static let defaults: [PlacedWidget] = [.statusExplanation, .keepAwake, .powerFlow, .significantEnergy, .powerMode, .chartLevel]
         .map { PlacedWidget($0) }
 
     /// Eski (schemaVersion 1) biçim: yalnızca ham widget adlarından oluşan düz dizi.
@@ -119,6 +121,18 @@ struct PopoverLayout: Codable {
             return (items, items.count == value.widgets.count ? nil : String(localized: "Tanımsız veya tekrarlanan kartlar gösterilmedi; diğer kartlar korundu."))
         }
         return (legacyPlaced, String(localized: "Kaydedilmiş düzen okunamadı; varsayılan düzen gösteriliyor. Kaydetmeden önce düzeni kontrol edin."))
+    }
+
+    /// Adds a card introduced in a later version to a layout the user already saved: right after
+    /// `after` (or first), once. Returns nil when the saved layout is unreadable or already has it.
+    static func introducing(_ widget: PanelWidget, after: PanelWidget, into data: Data) -> Data? {
+        guard !data.isEmpty else { return nil }
+        let decoded = decode(data, legacy: [])
+        guard decoded.notice == nil, !decoded.items.contains(where: { $0.widget == widget }) else { return nil }
+        var items = decoded.items
+        let index = items.firstIndex(where: { $0.widget == after }).map { $0 + 1 } ?? 0
+        items.insert(PlacedWidget(widget), at: index)
+        return try? encode(items)
     }
 
     static func encode(_ items: [PlacedWidget]) throws -> Data {

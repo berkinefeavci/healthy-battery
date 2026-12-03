@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if UserDefaults.standard.object(forKey: MenubarPreferences.storageKey) == nil { menuPreferences.save() }
         battery.start()
         DispatchQueue.global(qos: .utility).async { MagSafeLEDHardwareService.resumeIfPausedByTest() }
+        introduceKeepAwakeCard()
         sleepObservation = battery.$snapshot
             .combineLatest(battery.$nativeLimit, battery.$committedLimit)
             .sink { [weak self] _ in self?.updateSleepBehavior() }
@@ -458,6 +459,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menuTimer?.invalidate()
         sleepObservation?.cancel()
         SleepInhibitionController.shared.stop()
+        KeepAwakeController.shared.shutdown()
         AdvancedChargeRunner.shared.stop()
         scheduleRuntime?.stop()
         battery.stop()
@@ -466,9 +468,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let localMonitor { NSEvent.removeMonitor(localMonitor) }
     }
 
+    /// 1.6: the Keep Awake card joins layouts saved before it existed, once; removing it afterwards sticks.
+    private func introduceKeepAwakeCard() {
+        let defaults = UserDefaults.standard, flag = "keepAwakeCardIntroduced"
+        guard !defaults.bool(forKey: flag) else { return }
+        defaults.set(true, forKey: flag)
+        if let saved = defaults.data(forKey: "popoverLayout"),
+           let updated = PopoverLayout.introducing(.keepAwake, after: .statusExplanation, into: saved) {
+            defaults.set(updated, forKey: "popoverLayout")
+        }
+    }
+
     private func updateSleepBehavior() {
         precondition(Thread.isMainThread)
         let snapshot = battery.snapshot
+        KeepAwakeController.shared.update(battery: .init(
+            percentage: snapshot.percentage ?? snapshot.hardwarePercentage,
+            externalConnected: snapshot.externalConnected,
+            temperatureC: snapshot.temperatureC))
         SleepInhibitionController.shared.update(.init(
             enabled: UserDefaults.standard.bool(forKey: SleepBehaviorPreferences.preventIdleSleepUntilTarget),
             batteryAvailable: snapshot.available,
