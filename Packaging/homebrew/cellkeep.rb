@@ -1,6 +1,6 @@
 cask "cellkeep" do
-  version "1.4.2"
-  sha256 "65bec5d2105d5823bf24d5a0ab77780799c73f0bf40bf5eaabe8d9d09d5c1691"
+  version "1.6.0"
+  sha256 "0ce7de00d02311371a620c32cd59ae1e8de0852be2a25f7bbab8a51fbac1ec7a"
 
   url "https://github.com/berkinefeavci/healthy-battery/releases/download/v#{version}/Cellkeep-#{version}.dmg"
   name "Healthy Battery"
