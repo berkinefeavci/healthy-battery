@@ -86,6 +86,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         battery.start()
         DispatchQueue.global(qos: .utility).async { MagSafeLEDHardwareService.resumeIfPausedByTest() }
         introduceKeepAwakeCard()
+        ProAccess.startWatching()
+        KeepAwakeController.shared.isLocked = { ProFeature.keepAwakeLocked }
+        NotificationCenter.default.addObserver(forName: ProAccess.didChange, object: nil, queue: .main) { _ in
+            if ProFeature.keepAwakeLocked { KeepAwakeController.shared.stop() }
+        }
         sleepObservation = battery.$snapshot
             .combineLatest(battery.$nativeLimit, battery.$committedLimit)
             .sink { [weak self] _ in self?.updateSleepBehavior() }

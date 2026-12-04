@@ -1111,7 +1111,6 @@
 "Deneme bitince ücretsiz sürüm devam eder; ayarlarınız ve geçmişiniz silinmez." = "Cuando termina la prueba, sigue la versión gratuita; tus ajustes e historial se conservan.";
 "Ücretsiz sürüm" = "Versión gratuita";
 "Pro tek seferlik bir satın alma: abonelik yok, güncellemeler dahil." = "Pro es una compra única: sin suscripción, actualizaciones incluidas.";
-"Pro'yu satın al" = "Comprar Pro";
 "Lisans anahtarı" = "Clave de licencia";
 "BEA1-…" = "BEA1-…";
 "Etkinleştir" = "Activar";
@@ -1126,3 +1125,8 @@
 "Healthy Battery Pro açıldı" = "Healthy Battery Pro activado";
 "Lisans etkinleştirilemedi" = "No se pudo activar la licencia";
 "Teşekkürler! Bütün Pro özellikleri bu Mac'te açık." = "¡Gracias! Todas las funciones Pro están activas en este Mac.";
+"Deşarj ve kalibrasyon Healthy Battery Pro ile çalışır." = "La descarga y la calibración funcionan con Healthy Battery Pro.";
+"Deşarj ve kalibrasyon" = "Descarga y calibración";
+"Adaptör modu, yelken, deşarj ve kalibrasyon" = "Modo adaptador, navegación, descarga y calibración";
+"Pro'yu al" = "Obtener Pro";
+"Lisansımı kaybettim" = "He perdido mi licencia";

@@ -87,6 +87,20 @@ import Foundation
         check(ProAccess.key(fromActivationURL: URL(string: "https://example.com/activate?key=x")!) == nil, "other schemes ignored")
         check(ProAccess.key(fromActivationURL: URL(string: "healthybattery://settings?key=x")!) == nil, "other hosts ignored")
 
+        // Purchase flow and the Keep Awake switch
+        check(ProAccess.purchaseURL.absoluteString == "https://healthybatteryapp.com/pro?from=app", "Get Pro opens the purchase page")
+        check(ProAccess.restoreURL.absoluteString == "https://healthybatteryapp.com/pro#restore", "lost-license link opens the restore section")
+        check(ProFeature.keepAwakeRequiresPro == false, "Keep Awake stays free until Berkin decides")
+        check(ProAccess.key(fromActivationURL: URL(string: "HEALTHYBATTERY://Activate?key=\(hbLicense)")!) == hbLicense, "scheme and host are case-insensitive")
+
+        // The early-user flag outlives a removed license and a relaunch
+        let early = freshDefaults()
+        early.set(true, forKey: "onboardingCompleted")
+        ProAccess.bootstrapIfNeeded(defaults: early, supportDirectory: support, now: start, fileExists: { _ in false })
+        ProAccess.deactivate(defaults: early)
+        check(ProAccess.status(defaults: early, now: start.addingTimeInterval(500 * 86_400), publicKey: testKey) == .earlyAdopter, "early-user Pro is permanent")
+        check(early.object(forKey: ProAccess.trialStartDefault) == nil, "an early user gets no trial clock")
+
         print("License: \(assertions) assertions passed.")
     }
 }

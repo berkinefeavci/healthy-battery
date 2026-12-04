@@ -237,8 +237,11 @@ xcrun swiftc Sources/ChargeMate/License.swift Tests/LicenseTests.swift -o .build
 grep -Fq 'ProAccess.isPro ? battery?.scheduleCapabilities' Sources/ChargeMate/App.swift
 grep -Fq 'blockedReason: { ProAccess.isPro ? nil' Sources/ChargeMate/App.swift
 grep -Fq '&& ProAccess.isPro }' Sources/ChargeMate/HealthAutomation.swift
-grep -Fq '!rival, ProAccess.isPro { wanted = .adapter }' Sources/ChargeMate/AdapterModeController.swift
-test "$(grep -c 'try requirePro()' Sources/ChargeMate/ChargeMateIntents.swift)" = "8"
+# Adapter cut: one gate for panel, settings, schedule, Shortcuts and right-click (startDischarge / beginCalibration).
+test "$(grep -c 'guard ProAccess.isPro else { return .failure' Sources/ChargeMate/AdapterModeController.swift)" = "2"
+grep -Fq 'let nowActive = enabled && ProAccess.isPro && kind == .adapter' Sources/ChargeMate/AdapterModeController.swift
+grep -Fq 'static let keepAwakeRequiresPro = false' Sources/ChargeMate/License.swift
+test "$(grep -c 'try requirePro()' Sources/ChargeMate/ChargeMateIntents.swift)" = "10"
 
 xcrun swiftc Sources/ChargeMate/SettingsLayout.swift Tests/SettingsLayoutTests.swift \
   -o .build/checks/settings-layout-tests

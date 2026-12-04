@@ -389,7 +389,7 @@ struct PopoverView: View {
         case .powerMode:
             PowerModeQuickControl().chargeCard()
         case .keepAwake:
-            KeepAwakeCard().chargeCard()
+            KeepAwakeProGate { KeepAwakeCard().chargeCard() }
         case .specifications: square ? AnyView(QuickStatsView(square: true)) : AnyView(QuickStatsView().chargeCard())
         case .chartLevel: MetricChartView(metric: .level, square: square)
         case .chartTemperature: MetricChartView(metric: .temperature, square: square)

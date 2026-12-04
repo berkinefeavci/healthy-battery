@@ -63,6 +63,14 @@ enum LicenseKey {
     }
 }
 
+/// Which free features may be moved behind Pro with one switch.
+enum ProFeature {
+    /// Berkin has not decided yet (2026-12-04): Keep Awake stays free. Set to true to make it Pro.
+    static let keepAwakeRequiresPro = false
+
+    static var keepAwakeLocked: Bool { keepAwakeRequiresPro && !ProAccess.isPro }
+}
+
 /// Who has Pro: people who used the app before Pro existed (kept free for good), a valid license,
 /// or a 7-day trial that starts on a new install. Everything lives in UserDefaults; nothing is sent anywhere.
 enum ProAccess {
@@ -72,7 +80,8 @@ enum ProAccess {
     static let initializedDefault = "proAccessInitializedV1"
     static let trialDays = 7
     static let didChange = Notification.Name("ProAccessDidChange")
-    static let purchaseURL = URL(string: "https://healthybatteryapp.com/buy")!
+    static let purchaseURL = URL(string: "https://healthybatteryapp.com/pro?from=app")!
+    static let restoreURL = URL(string: "https://healthybatteryapp.com/pro#restore")!
 
     enum Status: Equatable {
         case earlyAdopter
@@ -143,6 +152,23 @@ enum ProAccess {
               let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first(where: { $0.name == "key" })?.value else { return nil }
         return key
+    }
+
+    private static var watcher: Timer?
+    private static var lastIsPro: Bool?
+
+    /// Tells the app when Pro ends or starts by itself (a trial running out, the clock): views and the adapter
+    /// wiring refresh on `didChange`, so a lapse never leaves a Pro feature running. Checked once a minute.
+    static func startWatching() {
+        guard watcher == nil else { return }
+        lastIsPro = isPro
+        let timer = Timer(timeInterval: 60, repeats: true) { _ in
+            let now = isPro
+            if now != lastIsPro { lastIsPro = now; NotificationCenter.default.post(name: didChange, object: nil) }
+        }
+        timer.tolerance = 5
+        RunLoop.main.add(timer, forMode: .common)
+        watcher = timer
     }
 
     // Views and the heat check ask often; a signature check is cheap but there is no reason to repeat it.

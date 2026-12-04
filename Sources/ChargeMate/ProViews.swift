@@ -16,6 +16,18 @@ struct ProGate<Content: View>: View {
     }
 }
 
+/// Keep Awake is free today; flipping `ProFeature.keepAwakeRequiresPro` puts it behind the same card.
+struct KeepAwakeProGate<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        if ProFeature.keepAwakeRequiresPro {
+            ProGate(feature: String(localized: "Uyanık tut")) { content() }
+        } else {
+            content()
+        }
+    }
+}
+
 struct ProLockedCard: View {
     let feature: String
 
@@ -47,7 +59,7 @@ struct ProSettingsView: View {
         ("calendar", String(localized: "Takvim ve “Şu saatte hazır”")),
         ("square.stack.3d.up.fill", String(localized: "Kısayollar ve otomasyon eylemleri")),
         ("thermometer.sun.fill", String(localized: "Isı koruması")),
-        ("powerplug.fill", String(localized: "Adaptör modu")),
+        ("powerplug.fill", String(localized: "Adaptör modu, yelken, deşarj ve kalibrasyon")),
     ]
 
     var body: some View {
@@ -93,7 +105,7 @@ struct ProSettingsView: View {
     }
 
     private var buyButton: some View {
-        Button("Pro'yu satın al") { NSWorkspace.shared.open(ProAccess.purchaseURL) }
+        Button("Pro'yu al") { NSWorkspace.shared.open(ProAccess.purchaseURL) }
             .buttonStyle(.borderedProminent)
     }
 
@@ -111,6 +123,8 @@ struct ProSettingsView: View {
             if let message { Text(message).font(.system(size: 11)).foregroundStyle(.red) }
             Text("Satın aldıktan sonra açılan sayfadaki “Uygulamada etkinleştir” düğmesi anahtarı kendiliğinden girer.")
                 .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Button("Lisansımı kaybettim") { NSWorkspace.shared.open(ProAccess.restoreURL) }
+                .buttonStyle(.link).font(.system(size: 11))
         }.frame(maxWidth: .infinity, alignment: .leading).chargeCard()
     }
 }

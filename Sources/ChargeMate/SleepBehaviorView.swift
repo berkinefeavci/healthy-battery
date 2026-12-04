@@ -6,7 +6,7 @@ struct SleepBehaviorView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            KeepAwakeCard().chargeCard()
+            KeepAwakeProGate { KeepAwakeCard().chargeCard() }
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: controller.isActive ? "moon.zzz.fill" : "moon.fill")

@@ -398,6 +398,7 @@ private enum ChargeMateShortcutService {
 
     /// Discharge and calibration go through the adapter wiring, the only owner of the adapter cut.
     static func controlDischarge(start: Bool, level: Int?) async throws -> String {
+        try requirePro()
         let result: Result<String, ScheduleAdapterRefusal> = await MainActor.run {
             let adapter = AdapterModeController.shared
             if start { return adapter.startDischarge(to: level) }
@@ -412,6 +413,7 @@ private enum ChargeMateShortcutService {
     }
 
     static func controlCalibration(start: Bool) async throws -> String {
+        try requirePro()
         let result: Result<String, ScheduleAdapterRefusal> = await MainActor.run {
             let adapter = AdapterModeController.shared
             if start { return adapter.beginCalibration() }
