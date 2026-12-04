@@ -24,12 +24,23 @@
 	</array>
 	<key>CFBundleName</key>
 	<string>Healthy Battery</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>io.github.berkinefeavci.cellkeep.activate</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>healthybattery</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.6.0</string>
+	<string>1.7.0</string>
 	<key>CFBundleVersion</key>
-	<string>160</string>
+	<string>170</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>

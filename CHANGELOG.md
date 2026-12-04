@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0
+
+- Healthy Battery Pro, a one-time purchase (no subscription). Free for good: the macOS charge limit, Top Up, battery health, the menu panel, menu bar indicators and Keep Awake. Pro: live power flow, 7- and 30-day history and long-term health, the schedule and "Ready by", Shortcuts, heat protection, adapter mode, Discharge, Calibration and Sailing.
+- Everyone who used Healthy Battery before this version keeps every Pro feature for free, for good. New installs get a 7-day Pro trial; afterwards the free version carries on and nothing is deleted. If a trial ends while a Pro feature is running (a discharge, a calibration, adapter mode, a scheduled task), it stops safely: the adapter and the limit come back and the app says "Pro required".
+- Settings → Pro shows your status, takes a license key and opens the purchase page (Get Pro); "I lost my license" opens the restore page. The key is checked offline; `healthybattery://activate?key=…` links from the purchase page enter it for you.
+- Everything that cuts the adapter (panel button, Settings, schedule, Shortcuts, right-click) goes through one Pro check. Without Pro, scheduled tasks are recorded as "needs Pro" instead of run, and adapter mode stays off.
+
 ## 1.6.0
 
 - Keep Awake: a new panel card (also on Settings → Sleep Behavior) keeps the Mac from idle-sleeping for 15 minutes, 1 or 4 hours, until you stop it (the switch), or until a time you pick. Click a duration to start, click it again to stop. Layouts saved before 1.6 get the card once, right under the status card; removing it sticks.

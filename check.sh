@@ -230,6 +230,19 @@ xcrun swiftc Sources/ChargeMate/SettingsPage.swift Tests/SettingsPageTests.swift
   -o .build/checks/settings-page-tests
 .build/checks/settings-page-tests
 
+# Pro license keys are verified offline; the vector is shared with lisans-sunucusu/test/vector.json.
+xcrun swiftc Sources/ChargeMate/License.swift Tests/LicenseTests.swift -o .build/checks/license-tests
+.build/checks/license-tests
+# Pro gates: logic that runs without UI must check ProAccess too, not only the views.
+grep -Fq 'ProAccess.isPro ? battery?.scheduleCapabilities' Sources/ChargeMate/App.swift
+grep -Fq 'blockedReason: { ProAccess.isPro ? nil' Sources/ChargeMate/App.swift
+grep -Fq '&& ProAccess.isPro }' Sources/ChargeMate/HealthAutomation.swift
+# Adapter cut: one gate for panel, settings, schedule, Shortcuts and right-click (startDischarge / beginCalibration).
+test "$(grep -c 'guard ProAccess.isPro else { return .failure' Sources/ChargeMate/AdapterModeController.swift)" = "2"
+grep -Fq 'let nowActive = enabled && ProAccess.isPro && kind == .adapter' Sources/ChargeMate/AdapterModeController.swift
+grep -Fq 'static let keepAwakeRequiresPro = false' Sources/ChargeMate/License.swift
+test "$(grep -c 'try requirePro()' Sources/ChargeMate/ChargeMateIntents.swift)" = "10"
+
 xcrun swiftc Sources/ChargeMate/SettingsLayout.swift Tests/SettingsLayoutTests.swift \
   -o .build/checks/settings-layout-tests
 .build/checks/settings-layout-tests

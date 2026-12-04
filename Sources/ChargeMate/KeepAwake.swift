@@ -197,6 +197,8 @@ final class KeepAwakeController: ObservableObject {
     private var assertion: (id: UInt32, kind: KeepAwakeAssertion.Kind)?
     private var cancelEnd: (() -> Void)?
     private var cancelRenew: (() -> Void)?
+    /// The app sets this from `ProFeature.keepAwakeLocked`; a locked controller never starts a session.
+    var isLocked: () -> Bool = { false }
     private var lidHeld = false
     private var lidGeneration = 0
     private var battery = KeepAwakeBatteryState(percentage: nil, externalConnected: true, temperatureC: nil)
@@ -237,6 +239,7 @@ final class KeepAwakeController: ObservableObject {
 
     func start(_ choice: KeepAwakeChoice, until: Date? = nil) {
         precondition(Thread.isMainThread)
+        if isLocked() { return }
         if let block = KeepAwakePolicy.startBlock(options: options, battery: battery) {
             lastStop = block
             return

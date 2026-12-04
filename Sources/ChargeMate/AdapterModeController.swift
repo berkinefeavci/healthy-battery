@@ -73,6 +73,10 @@ final class AdapterModeController: ObservableObject {
         NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).sink { [weak self] _ in
             DispatchQueue.main.async { self?.syncHeat() }
         }.store(in: &cancellables)
+        // Everything that cuts the adapter is Pro: re-check when a license changes and when a trial may have ended.
+        NotificationCenter.default.publisher(for: ProAccess.didChange).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.proChanged() }
+        }.store(in: &cancellables)
         syncHeat()
         reconcile()
         runPendingSelfTest()
@@ -105,12 +109,15 @@ final class AdapterModeController: ObservableObject {
 
     /// Why the adapter cut cannot be used right now (helper, test, rival app, cable); nil when it can.
     private var adapterCutBlockReason: String? {
+        if !ProAccess.isPro { return Self.needsProMessage }
         if !helperInstalled { return String(localized: "Deşarj için Ayarlar → Şarj Kontrolü'nden şarj yardımcısını kurun") }
         if !selfTestPassed { return String(localized: "Deşarj, adaptör testi geçince kullanılabilir") }
         if !adapterCutAvailable { return String(localized: "Başka bir şarj uygulaması açık ya da adaptör testi sürüyor") }
         if !battery.snapshot.externalConnected && !battery.adapterCutByApp { return String(localized: "Adaptör bağlı değil") }
         return nil
     }
+
+    static var needsProMessage: String { String(localized: "Deşarj ve kalibrasyon Healthy Battery Pro ile çalışır.") }
 
     func toggleDischarge() {
         if dischargeRunning { runner.cancelDischarge(); return }
@@ -122,6 +129,7 @@ final class AdapterModeController: ObservableObject {
     /// Panel button, schedule and Shortcuts entry point. `level` nil = the current limit.
     @discardableResult
     func startDischarge(to level: Int? = nil) -> Result<String, ScheduleAdapterRefusal> {
+        guard ProAccess.isPro else { return .failure(.init(message: Self.needsProMessage)) }
         if dischargeRunning { return .failure(.init(message: String(localized: "Bir deşarj zaten sürüyor."))) }
         if calibrationRunning { return .failure(.init(message: String(localized: "Kalibrasyon sürüyor; deşarj başlatılmadı."))) }
         let target = AdvancedChargeLimits.normalizedTarget(level ?? dischargeLimit)
@@ -134,6 +142,7 @@ final class AdapterModeController: ObservableObject {
 
     @discardableResult
     func beginCalibration() -> Result<String, ScheduleAdapterRefusal> {
+        guard ProAccess.isPro else { return .failure(.init(message: Self.needsProMessage)) }
         if calibrationRunning { return .failure(.init(message: String(localized: "Kalibrasyon zaten sürüyor."))) }
         if let reason = adapterCutBlockReason {
             return .failure(.init(message: reason, conflict: helperInstalled && selfTestPassed))
@@ -175,8 +184,24 @@ final class AdapterModeController: ObservableObject {
 
     /// The one heat switch (Settings > Charge control) also drives adapter mode's heat cut.
     private func syncHeat() {
-        let on = defaults.bool(forKey: "heatProtectionV1Enabled")
+        let on = defaults.bool(forKey: "heatProtectionV1Enabled") && ProAccess.isPro
         if runner.settings.heatProtectionEnabled != on { runner.settings.heatProtectionEnabled = on }
+    }
+
+    /// A license appeared or Pro ended (trial over, license removed). Without Pro nothing may keep the adapter cut:
+    /// a running discharge or calibration is cancelled (the engine brings the adapter and the limit back) and says so.
+    private func proChanged() {
+        if !ProAccess.isPro {
+            if dischargeRunning || calibrationRunning {
+                runner.cancelDischarge()
+                runner.cancelCalibration()
+                message = Self.needsProMessage
+            } else if enabled, message == nil {
+                message = String(localized: "Adaptör modu Healthy Battery Pro ile açılır.")
+            }
+        }
+        syncHeat()
+        reconcile()
     }
 
     func refreshHelperState() { helperInstalled = ChargeInhibitHelperService.installed() }
@@ -185,6 +210,10 @@ final class AdapterModeController: ObservableObject {
     func setEnabled(_ on: Bool) {
         message = nil
         refreshHelperState()
+        if on, !ProAccess.isPro {
+            message = String(localized: "Adaptör modu Healthy Battery Pro ile açılır.")
+            return
+        }
         if on {
             let rivals = ChargeControllerDetector.current()
             if !rivals.isEmpty {
@@ -240,6 +269,7 @@ final class AdapterModeController: ObservableObject {
     func runSelfTest() {
         guard !selfTestRunning else { return }
         message = nil
+        guard ProAccess.isPro else { message = Self.needsProMessage; return }
         refreshHelperState()
         guard helperInstalled else {
             message = String(localized: "Önce şarj yardımcısını kurun.")
@@ -298,7 +328,7 @@ final class AdapterModeController: ObservableObject {
             }
         }
         let caps = runner.capabilities
-        let nowActive = enabled && kind == .adapter && caps.canForceDischarge && !caps.canInhibitCharging
+        let nowActive = enabled && ProAccess.isPro && kind == .adapter && caps.canForceDischarge && !caps.canInhibitCharging
         if runner.settings.adapterModeEnabled != nowActive { runner.settings.adapterModeEnabled = nowActive }
         if nowActive { syncTarget() }
         if nowActive != active {
@@ -310,7 +340,7 @@ final class AdapterModeController: ObservableObject {
     /// Installing the helper is the go-ahead: the test runs on its own (after install, at launch or when
     /// the adapter is plugged in) until it has a real result. A failed test is only re-run by the user.
     private func runPendingSelfTest() {
-        guard !selfTestRunning, selfTestReport == nil || selfTestReport?.outcome == .skipped else { return }
+        guard ProAccess.isPro, !selfTestRunning, selfTestReport == nil || selfTestReport?.outcome == .skipped else { return }
         refreshHelperState()
         guard helperInstalled, !enabled, ChargeControllerDetector.current().isEmpty else { return }
         runSelfTest()

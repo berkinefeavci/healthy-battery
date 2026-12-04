@@ -23,6 +23,9 @@ enum ChargeMateApp {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         IdentityMigration.runIfNeeded(oldSupportDirectory: support.appendingPathComponent("ChargeMate"),
                                        newSupportDirectory: support.appendingPathComponent("Cellkeep"))
+        // Same timing rule: decide "existing user (Pro kept free)" vs "new install (7-day trial)"
+        // before BatteryMonitor creates anything that would make every Mac look like an existing user.
+        ProAccess.bootstrapIfNeeded(supportDirectory: support.appendingPathComponent("Cellkeep"))
         // History, schedules and journals live here; nobody but this user needs to read or traverse it.
         let dataDirectory = support.appendingPathComponent("Cellkeep")
         try? FileManager.default.createDirectory(at: dataDirectory, withIntermediateDirectories: true,
@@ -83,6 +86,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         battery.start()
         DispatchQueue.global(qos: .utility).async { MagSafeLEDHardwareService.resumeIfPausedByTest() }
         introduceKeepAwakeCard()
+        ProAccess.startWatching()
+        KeepAwakeController.shared.isLocked = { ProFeature.keepAwakeLocked }
+        NotificationCenter.default.addObserver(forName: ProAccess.didChange, object: nil, queue: .main) { _ in
+            if ProFeature.keepAwakeLocked { KeepAwakeController.shared.stop() }
+        }
         sleepObservation = battery.$snapshot
             .combineLatest(battery.$nativeLimit, battery.$committedLimit)
             .sink { [weak self] _ in self?.updateSleepBehavior() }
@@ -92,7 +100,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         scheduleRuntime = ScheduleRuntime(
             directory: supportDirectory,
             manualOperationActive: { [weak battery] in battery?.scheduleOperationActive ?? true },
-            capabilities: { [weak battery] in battery?.scheduleCapabilities ?? .unavailable },
+            // The schedule is Pro: without it every task is recorded as unsupported instead of run.
+            capabilities: { [weak battery] in ProAccess.isPro ? battery?.scheduleCapabilities ?? .unavailable : .unavailable },
+            blockedReason: { ProAccess.isPro ? nil : String(localized: "Takvim görevleri Healthy Battery Pro ile çalışır.") },
             chargeLimit: { [weak battery] limit in
                 battery?.applyScheduledLimit(limit)
                     ?? .init(operationID: UUID(), status: .rejected, state: nil, message: String(localized: "Healthy Battery kullanılamıyor."))
@@ -448,6 +458,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         if notification.object as? NSWindow === settingsWindow { battery.settingsVisible = false }
+    }
+
+    /// healthybattery://activate?key=… from the page shown after buying.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard let key = urls.lazy.compactMap(ProAccess.key(fromActivationURL:)).first else { return }
+        let ok = ProAccess.activate(key)
+        showSettings(page: .pro)
+        let alert = NSAlert()
+        alert.messageText = ok ? String(localized: "Healthy Battery Pro açıldı") : String(localized: "Lisans etkinleştirilemedi")
+        alert.informativeText = ok ? String(localized: "Teşekkürler! Bütün Pro özellikleri bu Mac'te açık.")
+            : String(localized: "Bu anahtar geçerli değil ya da Healthy Battery için değil.")
+        alert.runModal()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

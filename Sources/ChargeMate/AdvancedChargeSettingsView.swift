@@ -20,7 +20,7 @@ struct AdvancedChargeSettingsView: View {
                 Spacer()
                 StatusBadge(text: statusText, color: (supported || adapterCut) ? .green : .secondary, icon: (supported || adapterCut) ? "checkmark.circle" : "lock.fill")
             }
-            adapterModeSection
+            ProGate(feature: String(localized: "Adaptör modu")) { adapterModeSection }
             Divider()
             if adapter.active {
                 // Adapter mode status replaces the generic "locked" text.
@@ -50,11 +50,15 @@ struct AdvancedChargeSettingsView: View {
                         Text("Hedef sınır: %\(runner.settings.targetLimit)")
                     }
                     }
-                    Toggle("Yelken modu", isOn: $runner.settings.sailingEnabled)
-                    if runner.settings.sailingEnabled {
-                        Stepper(value: $runner.settings.sailingDelta,
-                                in: (adapter.active ? AdvancedChargeLimits.adapterMinBand : AdvancedChargeLimits.minSailingDelta)...AdvancedChargeLimits.maxSailingDelta) {
-                            Text("Yelken aralığı: %\(runner.settings.sailingDelta) (şarj %\(runner.settings.targetLimit - runner.settings.sailingDelta) altında yeniden başlar)")
+                    ProGate(feature: String(localized: "Yelken modu")) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Toggle("Yelken modu", isOn: $runner.settings.sailingEnabled)
+                            if runner.settings.sailingEnabled {
+                                Stepper(value: $runner.settings.sailingDelta,
+                                        in: (adapter.active ? AdvancedChargeLimits.adapterMinBand : AdvancedChargeLimits.minSailingDelta)...AdvancedChargeLimits.maxSailingDelta) {
+                                    Text("Yelken aralığı: %\(runner.settings.sailingDelta) (şarj %\(runner.settings.targetLimit - runner.settings.sailingDelta) altında yeniden başlar)")
+                                }
+                            }
                         }
                     }
                     if adapter.active {
@@ -72,34 +76,38 @@ struct AdvancedChargeSettingsView: View {
             }
             if canDischarge {
                 Divider()
-                HStack {
-                    if runner.memory.discharge != nil {
-                        Button("Deşarjı iptal et") { runner.cancelDischarge() }
-                    } else if adapterCut {
-                        Button("%\(adapter.dischargeLimit) seviyesine deşarj et") { adapter.toggleDischarge() }
-                            .disabled(adapter.dischargeBlockReason != nil)
-                            .help(adapter.dischargeBlockReason ?? "")
-                    } else {
-                        Button("Hedefe kadar deşarj et") { runner.requestDischarge() }
+                ProGate(feature: String(localized: "Deşarj ve kalibrasyon")) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack {
+                            if runner.memory.discharge != nil {
+                                Button("Deşarjı iptal et") { runner.cancelDischarge() }
+                            } else if adapterCut {
+                                Button("%\(adapter.dischargeLimit) seviyesine deşarj et") { adapter.toggleDischarge() }
+                                    .disabled(adapter.dischargeBlockReason != nil)
+                                    .help(adapter.dischargeBlockReason ?? "")
+                            } else {
+                                Button("Hedefe kadar deşarj et") { runner.requestDischarge() }
+                            }
+                            if runner.memory.calibration != nil {
+                                Button("Kalibrasyonu iptal et") { runner.cancelCalibration() }
+                            } else {
+                                Button("Kalibrasyonu başlat") { adapterCut ? adapter.startCalibration() : runner.startCalibration() }
+                            }
+                            Spacer()
+                        }
+                        if let calibration = runner.memory.calibration {
+                            Text(AdvancedChargeRunner.calibrationTitle(calibration.phase)).font(.caption.weight(.medium))
+                        }
+                        if let error = runner.lastError {
+                            Text(error).font(.caption).foregroundStyle(.red)
+                        }
+                        Text("Kalibrasyon: %100'e şarj, 1 saat bekleme, %15 seviyesine deşarj, yeniden %100, ardından sınır geri yüklenir (en fazla 24 saat).")
+                            .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if adapterCut {
+                            Text("Deşarj ve kalibrasyon sürerken Mac boşta uyumaz. Kapak kapanır ya da Mac uyursa adaptör geri açılır; işlem Mac uyanınca kaldığı yerden sürer.")
+                                .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        }
                     }
-                    if runner.memory.calibration != nil {
-                        Button("Kalibrasyonu iptal et") { runner.cancelCalibration() }
-                    } else {
-                        Button("Kalibrasyonu başlat") { adapterCut ? adapter.startCalibration() : runner.startCalibration() }
-                    }
-                    Spacer()
-                }
-                if let calibration = runner.memory.calibration {
-                    Text(AdvancedChargeRunner.calibrationTitle(calibration.phase)).font(.caption.weight(.medium))
-                }
-                if let error = runner.lastError {
-                    Text(error).font(.caption).foregroundStyle(.red)
-                }
-                Text("Kalibrasyon: %100'e şarj, 1 saat bekleme, %15 seviyesine deşarj, yeniden %100, ardından sınır geri yüklenir (en fazla 24 saat).")
-                    .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if adapterCut {
-                    Text("Deşarj ve kalibrasyon sürerken Mac boşta uyumaz. Kapak kapanır ya da Mac uyursa adaptör geri açılır; işlem Mac uyanınca kaldığı yerden sürer.")
-                        .font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
